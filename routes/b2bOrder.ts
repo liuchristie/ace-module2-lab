@@ -17,6 +17,26 @@ export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      
+      const dangerousKeywords = [
+        'constructor', 'prototype', '__proto__', 'process', 'require',
+        'exec', 'spawn', 'global', 'Function', 'mainModule',
+        'child_process', 'import', 'eval', 'getPrototypeOf', 'setPrototypeOf',
+        'defineProperty', 'defineProperties', 'getOwnPropertyNames', 'keys',
+        'Reflect', 'Proxy', 'Symbol', 'arguments', 'caller'
+      ]
+      
+      const hasDangerousKeyword = dangerousKeywords.some(keyword => 
+        orderLinesData.toLowerCase().includes(keyword.toLowerCase())
+      )
+      const hasDangerousChars = /['"`[\]\\]/.test(orderLinesData)
+
+      if (hasDangerousKeyword || hasDangerousChars) {
+        res.status(400)
+        res.json({ error: 'Blocked malicious input.' })
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
